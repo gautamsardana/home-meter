@@ -1,0 +1,623 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Home Meter</title>
+<meta name="theme-color" content="#14181f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Home Meter">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&display=swap">
+<style>
+/* Layout: one phone-width column of cards, summary first, detail below */
+:root {
+  --bg: #f3f4f1; --card: #ffffff; --fg: #1b1f24; --muted: #5d6570; --line: #e2e4df;
+  --elec: #c98a00; --elec-soft: #fbefd0; --gas: #2f6fd6; --gas-soft: #dde8fb;
+  --good: #1d8a5a; --bad: #c4462f; --chip: #eceee9;
+  --display: "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
+  --body: "Inter", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #12161c; --card: #1b2028; --fg: #e9ecef; --muted: #9aa3ad; --line: #2a313b;
+  --elec: #f0b429; --elec-soft: #3a3015; --gas: #6b9cf0; --gas-soft: #1d2a44;
+  --good: #4cc38a; --bad: #f07a63; --chip: #252b34; color-scheme: dark; } }
+:root[data-theme="dark"] {
+  --bg: #12161c; --card: #1b2028; --fg: #e9ecef; --muted: #9aa3ad; --line: #2a313b;
+  --elec: #f0b429; --elec-soft: #3a3015; --gas: #6b9cf0; --gas-soft: #1d2a44;
+  --good: #4cc38a; --bad: #f07a63; --chip: #252b34; color-scheme: dark; }
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+:root { padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); }
+body { background: var(--bg); color: var(--fg); font: 15px/1.5 var(--body); -webkit-text-size-adjust: 100%; }
+main { max-width: 560px; margin: 0 auto; padding-block: 12px 40px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: flex; flex-direction: column; gap: 14px; }
+header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+h1 { font: 600 22px/1.2 var(--display); margin: 0; letter-spacing: -0.01em; }
+h2 { font: 600 16px/1.3 var(--display); margin: 0 0 10px; }
+.sub { color: var(--muted); font-size: 13px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; min-width: 0; }
+.row { display: flex; gap: 10px; flex-wrap: wrap; }
+.tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.tile { border-radius: 12px; padding: 12px; }
+.tile.e { background: var(--elec-soft); } .tile.g { background: var(--gas-soft); }
+.tile .lab { font-size: 12px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); display: flex; gap: 6px; align-items: center; }
+.tile .big { font: 600 26px/1.15 var(--display); font-variant-numeric: tabular-nums; margin-top: 4px; }
+.tile .small { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+.dot.e { background: var(--elec); } .dot.g { background: var(--gas); }
+button, select, input { font: inherit; color: inherit; }
+button { background: var(--chip); border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; cursor: pointer; }
+button.primary { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--gas); outline-offset: 2px; }
+.seg { display: inline-flex; background: var(--chip); border-radius: 10px; padding: 3px; gap: 2px; }
+.seg button { border: 0; background: transparent; padding: 5px 10px; font-size: 13px; border-radius: 8px; }
+.seg button[aria-pressed="true"] { background: var(--card); box-shadow: 0 0 0 1px var(--line); }
+.banner { border-radius: 12px; padding: 10px 12px; font-size: 14px; background: var(--elec-soft); }
+.banner.err { background: color-mix(in srgb, var(--bad) 15%, var(--card)); }
+.insights { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.insights li { display: flex; gap: 10px; align-items: flex-start; }
+.insights .tag { flex: none; font-size: 11px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; padding: 2px 7px; border-radius: 6px; margin-top: 2px; background: var(--chip); color: var(--muted); }
+.insights .tag.up { background: color-mix(in srgb, var(--bad) 16%, var(--card)); color: var(--bad); }
+.insights .tag.down { background: color-mix(in srgb, var(--good) 16%, var(--card)); color: var(--good); }
+svg text { fill: var(--muted); font: 11px var(--body); }
+.chart-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+.chart-head h2 { margin: 0; }
+.legend { display: flex; gap: 14px; font-size: 13px; color: var(--muted); }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.live .now { font: 600 34px/1.1 var(--display); font-variant-numeric: tabular-nums; }
+label { display: block; font-size: 13px; color: var(--muted); margin: 10px 0 4px; }
+input[type=text], input[type=password], select { width: 100%; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+details summary { cursor: pointer; font-weight: 500; }
+.muted { color: var(--muted); }
+.foot { font-size: 12px; color: var(--muted); text-align: center; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div>
+      <h1>Home Meter</h1>
+      <div class="sub" id="updated">Loading…</div>
+    </div>
+    <div class="row">
+      <button id="refreshBtn" aria-label="Refresh data">Refresh</button>
+      <button id="settingsBtn">Settings</button>
+    </div>
+  </header>
+
+  <div id="banner" class="banner" hidden></div>
+
+  <section class="card live" id="liveCard" hidden>
+    <div class="chart-head"><h2>Right now</h2><span class="sub" id="liveAt"></span></div>
+    <div class="now" id="liveNow">–</div>
+    <div class="sub" id="liveNote">Electricity from your Home Mini, updated every 30 seconds.</div>
+  </section>
+
+  <section class="card">
+    <div class="chart-head"><h2 id="dayTitle">Yesterday</h2><span class="sub" id="dayDate"></span></div>
+    <div class="tiles">
+      <div class="tile e"><div class="lab"><span class="dot e"></span>Electricity</div><div class="big" id="eCost">–</div><div class="small" id="eKwh">–</div></div>
+      <div class="tile g"><div class="lab"><span class="dot g"></span>Gas</div><div class="big" id="gCost">–</div><div class="small" id="gKwh">–</div></div>
+    </div>
+    <div class="sub" style="margin-top:8px">Costs include VAT and the daily standing charge. Smart meter data usually arrives a day late.</div>
+  </section>
+
+  <section class="card">
+    <h2>What stands out</h2>
+    <ul class="insights" id="insights"></ul>
+  </section>
+
+  <section class="card">
+    <div class="chart-head">
+      <h2>Last 30 days</h2>
+      <div class="seg" role="group" aria-label="Units">
+        <button data-unit="gbp" aria-pressed="true">£</button>
+        <button data-unit="kwh" aria-pressed="false">kWh</button>
+      </div>
+    </div>
+    <div class="legend"><span><i class="dot e"></i>Electricity</span><span><i class="dot g"></i>Gas</span></div>
+    <div id="dailyChart" style="margin-top:6px"></div>
+  </section>
+
+  <section class="card">
+    <div class="chart-head"><h2>Your typical day</h2><span class="sub">Last 14 days, average kWh per half hour</span></div>
+    <div id="profileChart"></div>
+  </section>
+
+  <section class="card" id="settingsCard" hidden>
+    <h2>Settings</h2>
+    <p class="sub" style="margin:0">Your key stays on this phone. The app sends it only to api.octopus.energy.</p>
+    <form id="settingsForm" autocomplete="off">
+      <label for="apiKey">API key (Octopus account, Personal details, API access)</label>
+      <input type="password" id="apiKey" placeholder="sk_live_…" spellcheck="false">
+      <label for="account">Account number</label>
+      <input type="text" id="account" placeholder="A-1234ABCD" spellcheck="false">
+      <label for="gasUnit">Gas meter reports in</label>
+      <select id="gasUnit">
+        <option value="auto">Work it out for me</option>
+        <option value="m3">Cubic metres (most SMETS2 meters)</option>
+        <option value="kwh">kWh (most SMETS1 meters)</option>
+      </select>
+      <div class="sub" id="formErr" style="color:var(--bad);margin-top:8px" hidden></div>
+      <div class="row" style="margin-top:14px">
+        <button type="submit" class="primary">Save and load</button>
+        <button type="button" id="clearBtn">Remove key</button>
+      </div>
+    </form>
+    <details style="margin-top:14px">
+      <summary>Meter details</summary>
+      <pre id="meterInfo" class="sub" style="white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0 0"></pre>
+    </details>
+  </section>
+
+  <div class="foot">Data from the Octopus Energy API. Gas kWh uses a calorific value of 39.5.</div>
+</main>
+
+<script>
+(() => {
+"use strict";
+const API = "https://api.octopus.energy";
+const HH = 30 * 60 * 1000;
+const DAY = 24 * 60 * 60 * 1000;
+const GAS_M3_TO_KWH = 1.02264 * 39.5 / 3.6;
+const $ = (id) => document.getElementById(id);
+const store = {
+  get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
+  del(k) { try { localStorage.removeItem(k); } catch (e) {} },
+};
+let settings = store.get("hm.settings") || { key: "", account: "", gasUnit: "auto" };
+let unit = store.get("hm.unit") || "gbp";
+let model = null;
+let liveTimer = null;
+
+const gbp = (pence) => "£" + (pence / 100).toFixed(2);
+const kwh = (v) => (v < 10 ? v.toFixed(1) : Math.round(v).toString()) + " kWh";
+const dayKey = (d) => { const x = new Date(d); return x.getFullYear() + "-" + String(x.getMonth() + 1).padStart(2, "0") + "-" + String(x.getDate()).padStart(2, "0"); };
+const dayLabel = (k, opts) => new Date(k + "T12:00:00").toLocaleDateString("en-GB", opts || { weekday: "short", day: "numeric", month: "short" });
+const startOfToday = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d; };
+
+function banner(text, isErr) {
+  const b = $("banner");
+  if (!text) { b.hidden = true; return; }
+  b.textContent = text; b.className = "banner" + (isErr ? " err" : ""); b.hidden = false;
+}
+
+async function api(path, opts) {
+  const headers = { Authorization: "Basic " + btoa(settings.key + ":") };
+  const res = await fetch(API + path, Object.assign({ headers }, opts || {}));
+  if (res.status === 401 || res.status === 403) throw new Error("Octopus rejected the API key. Check it in Settings.");
+  if (res.status === 404) throw new Error("Octopus couldn't find that account number. Check it in Settings.");
+  if (!res.ok) throw new Error("Octopus returned an error (" + res.status + "). Try again in a minute.");
+  return res.json();
+}
+
+async function apiAll(path) {
+  let out = [], next = path;
+  for (let i = 0; next && i < 20; i++) {
+    const data = await api(next);
+    out = out.concat(data.results || []);
+    next = data.next ? data.next.replace(API, "") : null;
+  }
+  return out;
+}
+
+function currentAgreement(list) {
+  const now = Date.now();
+  const sorted = (list || []).slice().sort((a, b) => new Date(b.valid_from) - new Date(a.valid_from));
+  return sorted.find((a) => new Date(a.valid_from) <= now && (!a.valid_to || new Date(a.valid_to) > now)) || sorted[0];
+}
+
+function productFromTariff(code) { return code.split("-").slice(2, -1).join("-"); }
+
+async function loadAccount() {
+  const acc = await api("/v1/accounts/" + encodeURIComponent(settings.account.trim()) + "/");
+  const props = acc.properties || [];
+  const prop = props.find((p) => !p.moved_out_at) || props[0];
+  if (!prop) throw new Error("No property found on this account.");
+  const e = (prop.electricity_meter_points || []).find((m) => !m.is_export);
+  const g = (prop.gas_meter_points || [])[0];
+  return {
+    elec: e ? { id: e.mpan, serials: e.meters.map((m) => m.serial_number), tariff: (currentAgreement(e.agreements) || {}).tariff_code } : null,
+    gas: g ? { id: g.mprn, serials: g.meters.map((m) => m.serial_number), tariff: (currentAgreement(g.agreements) || {}).tariff_code } : null,
+  };
+}
+
+async function loadReadings(kind, point, from) {
+  const base = kind === "elec" ? "/v1/electricity-meter-points/" : "/v1/gas-meter-points/";
+  for (const serial of point.serials.slice().reverse()) {
+    const rows = await apiAll(base + point.id + "/meters/" + encodeURIComponent(serial) + "/consumption/?page_size=25000&order_by=period&period_from=" + from.toISOString());
+    if (rows.length) return { serial, rows: rows.map((r) => ({ t: new Date(r.interval_start).getTime(), v: r.consumption })) };
+  }
+  return { serial: null, rows: [] };
+}
+
+async function loadRates(kind, tariff, from) {
+  if (!tariff) return { unit: [], standing: [] };
+  const product = productFromTariff(tariff);
+  const base = "/v1/products/" + product + (kind === "elec" ? "/electricity-tariffs/" : "/gas-tariffs/") + tariff;
+  const twoRate = tariff.includes("-2R-");
+  const q = "?page_size=1500&period_from=" + from.toISOString();
+  const unit = await apiAll(base + (twoRate ? "/day-unit-rates/" : "/standard-unit-rates/") + q);
+  const standing = await apiAll(base + "/standing-charges/" + q);
+  const norm = (list) => list.map((r) => ({ from: new Date(r.valid_from).getTime(), to: r.valid_to ? new Date(r.valid_to).getTime() : Infinity, p: r.value_inc_vat })).sort((a, b) => a.from - b.from);
+  return { unit: norm(unit), standing: norm(standing), twoRate };
+}
+
+function rateAt(list, t) {
+  for (let i = list.length - 1; i >= 0; i--) if (list[i].from <= t && t < list[i].to) return list[i].p;
+  return list.length ? list[0].p : 0;
+}
+
+function decideGasUnit(rows) {
+  if (settings.gasUnit !== "auto") return settings.gasUnit;
+  if (!rows.length) return "kwh";
+  const days = new Set(rows.map((r) => dayKey(r.t))).size || 1;
+  const perDay = rows.reduce((s, r) => s + r.v, 0) / days;
+  return perDay < 15 ? "m3" : "kwh";
+}
+
+function buildFuel(rows, rates, toKwh) {
+  const hh = rows.map((r) => {
+    const k = r.v * toKwh;
+    return { t: r.t, kwh: k, p: k * rateAt(rates.unit, r.t) };
+  });
+  const days = {};
+  for (const h of hh) {
+    const k = dayKey(h.t);
+    if (!days[k]) days[k] = { kwh: 0, p: 0, n: 0 };
+    days[k].kwh += h.kwh; days[k].p += h.p; days[k].n++;
+  }
+  for (const k in days) days[k].p += rateAt(rates.standing, new Date(k + "T12:00:00").getTime());
+  return { hh, days, rate: rates.unit.length ? rateAt(rates.unit, Date.now()) : 0, standing: rates.standing.length ? rateAt(rates.standing, Date.now()) : 0, twoRate: rates.twoRate };
+}
+
+async function loadReal() {
+  const from = new Date(startOfToday().getTime() - 31 * DAY);
+  const acct = await loadAccount();
+  const out = { demo: false, meters: acct };
+  if (acct.elec) {
+    const [r, rates] = await Promise.all([loadReadings("elec", acct.elec, from), loadRates("elec", acct.elec.tariff, from)]);
+    acct.elec.usedSerial = r.serial;
+    out.elec = buildFuel(r.rows, rates, 1);
+  }
+  if (acct.gas) {
+    const [r, rates] = await Promise.all([loadReadings("gas", acct.gas, from), loadRates("gas", acct.gas.tariff, from)]);
+    acct.gas.usedSerial = r.serial;
+    const u = decideGasUnit(r.rows);
+    acct.gas.unit = u;
+    out.gas = buildFuel(r.rows, rates, u === "m3" ? GAS_M3_TO_KWH : 1);
+  }
+  return out;
+}
+
+function makeDemo() {
+  const start = startOfToday().getTime() - 30 * DAY;
+  const eRows = [], gRows = [];
+  let seed = 7;
+  const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  for (let t = start; t < startOfToday().getTime() - 0; t += HH) {
+    const d = new Date(t), h = d.getHours() + d.getMinutes() / 60, wk = d.getDay() === 0 || d.getDay() === 6;
+    let e = 0.09 + rnd() * 0.03;
+    if (h >= 7 && h < 9) e += 0.25 * rnd();
+    if (h >= 17 && h < 21) e += 0.45 + 0.4 * rnd();
+    if (wk && h >= 10 && h < 16) e += 0.2 * rnd();
+    if (rnd() < 0.02) e += 1.1;
+    let g = 0;
+    if ((h >= 6 && h < 8.5) || (h >= 16.5 && h < 22)) g = 1.2 + rnd() * 0.9;
+    if (h >= 7 && h < 7.5) g += 1.5;
+    eRows.push({ t, v: e }); gRows.push({ t, v: g });
+  }
+  const eRates = { unit: [{ from: 0, to: Infinity, p: 24.5 }], standing: [{ from: 0, to: Infinity, p: 51.4 }] };
+  const gRates = { unit: [{ from: 0, to: Infinity, p: 6.3 }], standing: [{ from: 0, to: Infinity, p: 32.6 }] };
+  return { demo: true, elec: buildFuel(eRows, eRates, 1), gas: buildFuel(gRows, gRates, 1), meters: null };
+}
+
+function sumDays(fuel, keys) {
+  return keys.reduce((s, k) => { const d = fuel && fuel.days[k]; if (d) { s.kwh += d.kwh; s.p += d.p; } return s; }, { kwh: 0, p: 0 });
+}
+
+function lastFullDay(m) {
+  const all = new Set([...Object.keys((m.elec || {}).days || {}), ...Object.keys((m.gas || {}).days || {})]);
+  const keys = [...all].sort();
+  for (let i = keys.length - 1; i >= 0; i--) {
+    const k = keys[i];
+    const e = m.elec && m.elec.days[k], g = m.gas && m.gas.days[k];
+    if ((!m.elec || (e && e.n >= 46)) && (!m.gas || (g && g.n >= 46))) return k;
+  }
+  return keys[keys.length - 1];
+}
+
+function shiftKey(k, n) { return dayKey(new Date(k + "T12:00:00").getTime() + n * DAY); }
+
+function renderSummary(m) {
+  const k = lastFullDay(m);
+  if (!k) { $("dayTitle").textContent = "No readings yet"; return null; }
+  const isY = k === shiftKey(dayKey(Date.now()), -1);
+  $("dayTitle").textContent = isY ? "Yesterday" : "Latest full day";
+  $("dayDate").textContent = dayLabel(k, { weekday: "long", day: "numeric", month: "long" });
+  const e = m.elec && m.elec.days[k], g = m.gas && m.gas.days[k];
+  $("eCost").textContent = e ? gbp(e.p) : "–"; $("eKwh").textContent = e ? kwh(e.kwh) : "No electricity data";
+  $("gCost").textContent = g ? gbp(g.p) : "–"; $("gKwh").textContent = g ? kwh(g.kwh) : "No gas data";
+  return k;
+}
+
+function insightsFor(m, last) {
+  const out = [];
+  const week = (end) => Array.from({ length: 7 }, (_, i) => shiftKey(end, -i));
+  const thisW = week(last), prevW = week(shiftKey(last, -7));
+  for (const [name, fuel] of [["Electricity", m.elec], ["Gas", m.gas]]) {
+    if (!fuel) continue;
+    const a = sumDays(fuel, thisW), b = sumDays(fuel, prevW);
+    if (b.kwh > 0) {
+      const pct = Math.round((a.kwh / b.kwh - 1) * 100);
+      const diff = a.p - b.p;
+      if (Math.abs(pct) >= 3) out.push({ tag: pct > 0 ? "up" : "down", label: (pct > 0 ? "+" : "") + pct + "%", text: name + " use in the last 7 days was " + kwh(a.kwh) + ", " + Math.abs(pct) + "% " + (pct > 0 ? "more" : "less") + " than the week before (" + (diff >= 0 ? "+" : "-") + gbp(Math.abs(diff)) + ")." });
+      else out.push({ tag: "", label: "Same", text: name + " use in the last 7 days was " + kwh(a.kwh) + ", about the same as the week before." });
+    }
+  }
+  if (m.elec && m.elec.hh.length) {
+    const nights = {};
+    for (const h of m.elec.hh) { const d = new Date(h.t), hr = d.getHours(); if (hr >= 1 && hr < 5) { const k = dayKey(h.t); nights[k] = Math.min(nights[k] ?? Infinity, h.kwh); } }
+    const mins = Object.values(nights).sort((a, b) => a - b);
+    if (mins.length) {
+      const base = mins[Math.floor(mins.length / 2)];
+      const watts = Math.round(base * 2 * 1000);
+      const perYear = base * 48 * 365 * (m.elec.rate || 0);
+      out.push({ tag: "", label: "Always on", text: "Your home draws about " + watts + " W even at 3am, from fridges, routers and things on standby. That is " + kwh(base * 48) + " a day, roughly " + gbp(perYear).replace(/\.\d\d$/, "") + " a year." });
+    }
+    const recent = m.elec.hh.filter((h) => h.t >= new Date(last + "T00:00:00").getTime() - 6 * DAY);
+    if (recent.length) {
+      const top = recent.reduce((a, b) => (b.kwh > a.kwh ? b : a));
+      const d = new Date(top.t);
+      out.push({ tag: "", label: "Peak", text: "Your biggest electricity half hour this week was " + d.toLocaleDateString("en-GB", { weekday: "long" }) + " at " + d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }) + ": " + top.kwh.toFixed(2) + " kWh, about " + (top.kwh * 2).toFixed(1) + " kW on average. That is usually an oven, kettle, shower or tumble dryer." });
+    }
+  }
+  const allKeys = Object.keys((m.elec || m.gas || { days: {} }).days).sort().filter((k) => k <= last).slice(-30);
+  if (allKeys.length >= 7) {
+    const e = sumDays(m.elec, allKeys), g = sumDays(m.gas, allKeys);
+    const perDay = (e.p + g.p) / allKeys.length;
+    const share = e.p + g.p > 0 ? Math.round((g.p / (e.p + g.p)) * 100) : 0;
+    out.push({ tag: "", label: "Month", text: "At this rate a month costs about " + gbp(perDay * 30.4).replace(/\.\d\d$/, "") + ". Gas is " + share + "% of that and electricity " + (100 - share) + "%." });
+  }
+  if (m.gas && m.gas.hh.length) {
+    const slots = new Array(48).fill(0); let n = 0;
+    const cut = new Date(last + "T00:00:00").getTime() - 13 * DAY;
+    for (const h of m.gas.hh) if (h.t >= cut) { const d = new Date(h.t); slots[d.getHours() * 2 + (d.getMinutes() >= 30 ? 1 : 0)] += h.kwh; n++; }
+    const total = slots.reduce((a, b) => a + b, 0);
+    if (total > 0) {
+      const eve = slots.slice(32, 44).reduce((a, b) => a + b, 0), morn = slots.slice(12, 18).reduce((a, b) => a + b, 0);
+      out.push({ tag: "", label: "Heating", text: Math.round(((eve + morn) / total) * 100) + "% of your gas goes between 6 and 9am and 4 and 10pm. Turning the thermostat down 1°C in those hours usually cuts gas use by about 10%." });
+    }
+  }
+  const ul = $("insights"); ul.textContent = "";
+  for (const i of out) {
+    const li = document.createElement("li");
+    const tag = document.createElement("span"); tag.className = "tag " + i.tag; tag.textContent = i.label;
+    const p = document.createElement("span"); p.textContent = i.text;
+    li.append(tag, p); ul.append(li);
+  }
+  if (!out.length) { const li = document.createElement("li"); li.className = "muted"; li.textContent = "Not enough data yet. Insights appear after about a week of readings."; ul.append(li); }
+}
+
+function svgEl(tag, attrs, text) {
+  const el = document.createElementNS("http://www.w3.org/2000/svg", tag);
+  for (const k in attrs) el.setAttribute(k, attrs[k]);
+  if (text != null) el.textContent = text;
+  return el;
+}
+
+function niceMax(v) { if (v <= 0) return 1; const p = Math.pow(10, Math.floor(Math.log10(v))); for (const s of [1, 2, 2.5, 5, 10]) if (s * p >= v) return s * p; return 10 * p; }
+
+function renderDaily(m, last) {
+  const box = $("dailyChart"); box.textContent = "";
+  const keys = Array.from({ length: 30 }, (_, i) => shiftKey(last, i - 29));
+  const val = (f, k) => { const d = f && f.days[k]; return d ? (unit === "gbp" ? d.p / 100 : d.kwh) : 0; };
+  const W = 340, H = 170, L = 34, B = 20, T = 8;
+  const max = niceMax(Math.max(...keys.map((k) => val(m.elec, k) + val(m.gas, k))));
+  const svg = svgEl("svg", { viewBox: `0 0 ${W} ${H}`, width: "100%", role: "img", "aria-label": "Daily electricity and gas for the last 30 days" });
+  const plotH = H - B - T, bw = (W - L) / keys.length;
+  for (let i = 0; i <= 4; i++) {
+    const y = T + plotH - (plotH * i) / 4, v = (max * i) / 4;
+    svg.append(svgEl("line", { x1: L, x2: W, y1: y, y2: y, stroke: "var(--line)", "stroke-width": 1 }));
+    svg.append(svgEl("text", { x: L - 4, y: y + 4, "text-anchor": "end" }, unit === "gbp" ? "£" + (v % 1 ? v.toFixed(1) : v) : String(v % 1 ? v.toFixed(1) : v)));
+  }
+  keys.forEach((k, i) => {
+    const e = val(m.elec, k), g = val(m.gas, k), x = L + i * bw + 1.5, w = Math.max(1, bw - 3);
+    const ge = (g / max) * plotH, ee = (e / max) * plotH;
+    const t = svgEl("title", {}, dayLabel(k) + ": electricity " + (unit === "gbp" ? "£" + e.toFixed(2) : e.toFixed(1) + " kWh") + ", gas " + (unit === "gbp" ? "£" + g.toFixed(2) : g.toFixed(1) + " kWh"));
+    const gRect = svgEl("rect", { x, width: w, y: T + plotH - ge, height: ge, fill: "var(--gas)", rx: 1.5 });
+    const eRect = svgEl("rect", { x, width: w, y: T + plotH - ge - ee, height: ee, fill: "var(--elec)", rx: 1.5 });
+    const grp = svgEl("g", {}); grp.append(t, gRect, eRect); svg.append(grp);
+    const d = new Date(k + "T12:00:00");
+    if (d.getDay() === 1) svg.append(svgEl("text", { x: x + w / 2, y: H - 5, "text-anchor": "middle" }, d.getDate() + " " + d.toLocaleDateString("en-GB", { month: "short" })));
+  });
+  box.append(svg);
+}
+
+function renderProfile(m, last) {
+  const box = $("profileChart"); box.textContent = "";
+  const cut = new Date(last + "T00:00:00").getTime() - 13 * DAY, end = new Date(last + "T00:00:00").getTime() + DAY;
+  const avg = (f) => {
+    if (!f) return null;
+    const s = new Array(48).fill(0), n = new Array(48).fill(0);
+    for (const h of f.hh) if (h.t >= cut && h.t < end) { const d = new Date(h.t), i = d.getHours() * 2 + (d.getMinutes() >= 30 ? 1 : 0); s[i] += h.kwh; n[i]++; }
+    return s.map((v, i) => (n[i] ? v / n[i] : 0));
+  };
+  const e = avg(m.elec), g = avg(m.gas);
+  const W = 340, H = 150, L = 34, B = 20, T = 8, plotH = H - B - T;
+  const max = niceMax(Math.max(0.1, ...(e || []), ...(g || [])));
+  const svg = svgEl("svg", { viewBox: `0 0 ${W} ${H}`, width: "100%", role: "img", "aria-label": "Average electricity and gas use for each half hour of the day" });
+  for (let i = 0; i <= 2; i++) {
+    const y = T + plotH - (plotH * i) / 2;
+    svg.append(svgEl("line", { x1: L, x2: W, y1: y, y2: y, stroke: "var(--line)", "stroke-width": 1 }));
+    svg.append(svgEl("text", { x: L - 4, y: y + 4, "text-anchor": "end" }, ((max * i) / 2).toFixed(1)));
+  }
+  const xAt = (i) => L + (i / 47) * (W - L);
+  const path = (arr, color, soft) => {
+    if (!arr) return;
+    const pts = arr.map((v, i) => [xAt(i), T + plotH - (v / max) * plotH]);
+    const d = pts.map((p, i) => (i ? "L" : "M") + p[0].toFixed(1) + " " + p[1].toFixed(1)).join(" ");
+    svg.append(svgEl("path", { d: d + ` L ${xAt(47)} ${T + plotH} L ${xAt(0)} ${T + plotH} Z`, fill: soft, opacity: 0.8 }));
+    svg.append(svgEl("path", { d, fill: "none", stroke: color, "stroke-width": 2, "stroke-linejoin": "round" }));
+  };
+  path(g, "var(--gas)", "var(--gas-soft)");
+  path(e, "var(--elec)", "var(--elec-soft)");
+  for (const hr of [0, 6, 12, 18]) svg.append(svgEl("text", { x: xAt(hr * 2), y: H - 5, "text-anchor": hr === 0 ? "start" : "middle" }, String(hr).padStart(2, "0") + ":00"));
+  svg.append(svgEl("text", { x: W, y: H - 5, "text-anchor": "end" }, "24:00"));
+  box.append(svg);
+}
+
+function renderEmpty() {
+  $("dayTitle").textContent = "Waiting for readings";
+  $("dayDate").textContent = "";
+  $("eCost").textContent = "–"; $("eKwh").textContent = "No readings yet";
+  $("gCost").textContent = "–"; $("gKwh").textContent = "No readings yet";
+  const ul = $("insights"); ul.textContent = "";
+  const li = document.createElement("li"); li.className = "muted";
+  li.textContent = "Insights appear after about a week of readings.";
+  ul.append(li);
+  for (const id of ["dailyChart", "profileChart"]) {
+    const p = document.createElement("p"); p.className = "sub"; p.style.margin = "0";
+    p.textContent = "This chart fills in once Octopus has readings from your smart meter.";
+    $(id).textContent = ""; $(id).append(p);
+  }
+}
+
+function render() {
+  if (!model) return;
+  const last = renderSummary(model);
+  if (last) {
+    insightsFor(model, last);
+    renderDaily(model, last);
+    renderProfile(model, last);
+  } else {
+    renderEmpty();
+  }
+  if (model.meters) {
+    const lines = [];
+    const m = model.meters;
+    if (m.elec) lines.push("Electricity MPAN " + m.elec.id + ", meter " + (m.elec.usedSerial || "no data") + ", tariff " + (m.elec.tariff || "unknown") + ", " + (model.elec ? model.elec.rate.toFixed(2) + "p/kWh, standing " + model.elec.standing.toFixed(2) + "p/day" : ""));
+    if (m.gas) lines.push("Gas MPRN " + m.gas.id + ", meter " + (m.gas.usedSerial || "no data") + ", tariff " + (m.gas.tariff || "unknown") + ", readings in " + (m.gas.unit === "m3" ? "m³" : "kWh") + ", " + (model.gas ? model.gas.rate.toFixed(2) + "p/kWh, standing " + model.gas.standing.toFixed(2) + "p/day" : ""));
+    if (model.elec && model.elec.twoRate) lines.push("Economy 7 tariff: costs use the day rate, so they will read a little high.");
+    $("meterInfo").textContent = lines.join("\n");
+  }
+}
+
+async function liveCheck() {
+  clearInterval(liveTimer);
+  $("liveCard").hidden = true;
+  if (!settings.key || !settings.account) return;
+  const gql = async (query, variables, token) => {
+    const res = await fetch(API + "/v1/graphql/", { method: "POST", headers: Object.assign({ "Content-Type": "application/json" }, token ? { Authorization: token } : {}), body: JSON.stringify({ query, variables }) });
+    const j = await res.json();
+    if (j.errors && !j.data) throw new Error(j.errors[0].message);
+    return j.data;
+  };
+  try {
+    const tok = (await gql("mutation($k:String!){obtainKrakenToken(input:{APIKey:$k}){token}}", { k: settings.key })).obtainKrakenToken.token;
+    const acc = await gql("query($a:String!){account(accountNumber:$a){electricityAgreements(active:true){meterPoint{meters(includeInactive:false){smartDevices{deviceId}}}}}}", { a: settings.account.trim() }, tok);
+    const ids = [];
+    for (const ag of (acc.account && acc.account.electricityAgreements) || []) for (const mt of ag.meterPoint.meters || []) for (const sd of mt.smartDevices || []) if (sd.deviceId) ids.push(sd.deviceId);
+    const tick = async () => {
+      for (const id of ids) {
+        const end = new Date(), start = new Date(end.getTime() - 10 * 60 * 1000);
+        const d = await gql("query($d:String!,$s:DateTime!,$e:DateTime!){smartMeterTelemetry(deviceId:$d,grouping:TEN_SECONDS,start:$s,end:$e){readAt demand}}", { d: id, s: start.toISOString(), e: end.toISOString() }, tok);
+        const rows = (d.smartMeterTelemetry || []).filter((r) => r.demand != null);
+        if (rows.length) {
+          const r = rows[rows.length - 1];
+          $("liveNow").textContent = Math.round(Number(r.demand)).toLocaleString("en-GB") + " W";
+          $("liveAt").textContent = "at " + new Date(r.readAt).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+          $("liveCard").hidden = false;
+          return true;
+        }
+      }
+      return false;
+    };
+    const found = ids.length ? await tick() : false;
+    store.set("hm.homeMini", ids.length ? (found ? "live" : "silent") : "none");
+    if (found) liveTimer = setInterval(() => tick().catch(() => {}), 30000);
+  } catch (e) {
+    store.set("hm.homeMini", "error");
+  }
+}
+
+async function refresh() {
+  if (!settings.key || !settings.account) {
+    model = makeDemo();
+    banner("These are example numbers. Open Settings and add your Octopus API key to see your own.");
+    $("updated").textContent = "Example data";
+    render();
+    return;
+  }
+  $("updated").textContent = "Loading from Octopus…";
+  try {
+    model = await loadReal();
+    store.set("hm.cache", { at: Date.now() });
+    const noData = (!model.elec || !model.elec.hh.length) && (!model.gas || !model.gas.hh.length);
+    banner(noData ? "Octopus has no smart meter readings for you yet. After you switch, they usually start within a few days, and can take a few weeks. The app will fill in by itself." : "");
+    $("updated").textContent = "Updated " + new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+    render();
+    liveCheck();
+  } catch (e) {
+    banner(e.message || "Couldn't reach Octopus. Check your connection and try again.", true);
+    $("updated").textContent = "Couldn't load";
+    if (!model) { model = makeDemo(); render(); }
+  }
+}
+
+$("settingsBtn").addEventListener("click", () => {
+  const c = $("settingsCard"); c.hidden = !c.hidden;
+  $("apiKey").value = settings.key; $("account").value = settings.account; $("gasUnit").value = settings.gasUnit || "auto";
+  if (!c.hidden) c.scrollIntoView({ behavior: "smooth", block: "start" });
+});
+$("refreshBtn").addEventListener("click", refresh);
+$("settingsForm").addEventListener("submit", (ev) => {
+  ev.preventDefault();
+  const key = $("apiKey").value.trim(), account = $("account").value.trim().toUpperCase();
+  const err = $("formErr");
+  if (!key) { err.textContent = "Enter your API key."; err.hidden = false; return; }
+  if (!/^A-[0-9A-Z]+$/.test(account)) { err.textContent = "Enter your account number. It starts with A-, like A-1234ABCD."; err.hidden = false; return; }
+  err.hidden = true;
+  settings = { key, account, gasUnit: $("gasUnit").value };
+  store.set("hm.settings", settings);
+  $("settingsCard").hidden = true;
+  model = null;
+  refresh();
+});
+["apiKey", "account"].forEach((id) => $(id).addEventListener("input", () => { $("formErr").hidden = true; }));
+$("clearBtn").addEventListener("click", () => {
+  settings = { key: "", account: "", gasUnit: "auto" };
+  store.del("hm.settings");
+  $("apiKey").value = ""; $("account").value = "";
+  clearInterval(liveTimer);
+  refresh();
+});
+document.querySelectorAll(".seg button").forEach((b) => {
+  b.setAttribute("aria-pressed", String(b.dataset.unit === unit));
+  b.addEventListener("click", () => {
+    unit = b.dataset.unit; store.set("hm.unit", unit);
+    document.querySelectorAll(".seg button").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+    if (model) renderDaily(model, lastFullDay(model));
+  });
+});
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible" && settings.key) {
+    const c = store.get("hm.cache");
+    if (!c || Date.now() - c.at > 30 * 60 * 1000) refresh();
+  }
+});
+refresh();
+})();
+</script>
+</body>
+</html>
