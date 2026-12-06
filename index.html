@@ -654,7 +654,8 @@ const COMPARE_DAYS = 90;
 const HOSTS = { octopus: API, eon: "https://api.eonnext-kraken.energy", edf: "https://api.edfgb-kraken.energy" };
 const SUPPLIERS = {
   OCTOPUS_ENERGY: { name: "Octopus", color: "#a23fd0", domain: "octopus.energy" }, COOP_ENERGY: { name: "Co-op", color: "#0089b8", domain: "cooperativeenergy.coop" }, LONDON_POWER: { name: "London Power", color: "#c2255c", domain: "mylondonpower.com" },
-  EON_NEXT: { name: "E.ON Next", color: "#d6312b", domain: "eonnext.com" }, EDF: { name: "EDF", color: "#e8690b", domain: "edfenergy.com" }, YOU: { name: "You", color: "#5d6570" },
+  EON_NEXT: { name: "E.ON Next", color: "#d6312b", domain: "eonnext.com", icon: "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/98/9d/42/989d424b-e615-fe83-824b-f5c701c054a6/AppIcon-0-0-1x_U007emarketing-0-11-0-85-220.png/240x240bb.jpg" },
+  EDF: { name: "EDF", color: "#e8690b", domain: "edfenergy.com", icon: "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/3d/6e/82/3d6e821c-e9c0-c47e-3aab-c1d0b6a2360e/AppIcon-0-0-1x_U007emarketing-0-8-0-85-220.png/240x240bb.jpg" }, YOU: { name: "You", color: "#5d6570" },
 };
 const OFFERS = [
   { host: "octopus", match: /^Flexible Octopus$/, type: "variable" },
@@ -830,8 +831,12 @@ function renderCompare() {
     if (sup.domain) {
       const img = document.createElement("img");
       img.alt = ""; img.referrerPolicy = "no-referrer";
-      img.src = "https://www.google.com/s2/favicons?sz=128&domain=" + sup.domain;
-      img.onerror = () => { badge.classList.remove("logo"); badge.style.background = sup.color; badge.textContent = initials; };
+      const fallback = "https://www.google.com/s2/favicons?sz=128&domain=" + sup.domain;
+      img.src = sup.icon || fallback;
+      img.onerror = () => {
+        if (img.src !== fallback) { img.src = fallback; return; }
+        badge.classList.remove("logo"); badge.style.background = sup.color; badge.textContent = initials;
+      };
       badge.textContent = ""; badge.classList.add("logo"); badge.style.background = ""; badge.append(img);
     }
     const who = document.createElement("span"); who.className = "who";
