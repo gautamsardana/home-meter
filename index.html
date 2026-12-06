@@ -44,8 +44,9 @@ body { background: var(--bg); color: var(--fg); font: 15px/1.5 var(--body); -web
 #scroller { flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
 .screen { max-width: 560px; margin: 0 auto; padding-block: 14px 28px;
   padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
-  display: flex; flex-direction: column; gap: 14px; }
-.top { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; padding-top: 4px; }
+  display: flex; flex-direction: column; gap: 16px; }
+.top { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; padding-top: 4px; min-height: 58px; }
+.top .sub { display: block; }
 h1 { font: 600 30px/1.1 var(--display); margin: 0; letter-spacing: -0.02em; }
 h2 { font: 600 16px/1.3 var(--display); margin: 0; }
 .sub { color: var(--muted); font-size: 13px; }
@@ -70,14 +71,15 @@ h2 { font: 600 16px/1.3 var(--display); margin: 0; }
 a.link, button.link { color: var(--gas); text-decoration: none; background: none; border: 0; padding: 0; font: inherit; font-weight: 500; cursor: pointer; }
 .tap { display: flex; align-items: center; justify-content: space-between; gap: 12px; text-decoration: none; color: inherit; }
 .tap .chev { color: var(--muted); font-size: 20px; line-height: 1; }
+a.card:active, .offer:active { background: color-mix(in srgb, var(--fg) 4%, var(--card)); }
 button, select, input { font: inherit; color: inherit; }
 button { background: var(--chip); border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; cursor: pointer; }
 button.primary { background: var(--fg); color: var(--bg); border-color: var(--fg); }
-button.icon { width: 40px; height: 40px; padding: 0; display: inline-grid; place-items: center; border-radius: 12px; }
+button.icon { width: 44px; height: 44px; padding: 0; display: inline-grid; place-items: center; border-radius: 12px; }
 button:disabled { opacity: 0.35; cursor: default; }
 button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible { outline: 2px solid var(--gas); outline-offset: 2px; }
 .seg { display: flex; background: var(--chip); border-radius: 12px; padding: 3px; gap: 2px; }
-.seg button { flex: 1; border: 0; background: transparent; padding: 7px 8px; font-size: 14px; border-radius: 9px; color: var(--muted); }
+.seg button { flex: 1; border: 0; background: transparent; padding: 0 8px; min-height: 40px; font-size: 14px; border-radius: 9px; color: var(--muted); white-space: nowrap; }
 .seg button[aria-pressed="true"] { background: var(--card); color: var(--fg); font-weight: 500; box-shadow: 0 1px 2px rgba(0,0,0,0.08); }
 .controls { display: flex; flex-direction: column; gap: 8px; }
 .pager { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
@@ -99,31 +101,35 @@ svg text { fill: var(--muted); font: 11px var(--body); }
 .legend { display: flex; gap: 14px; font-size: 13px; color: var(--muted); }
 .legend span { display: inline-flex; align-items: center; gap: 6px; }
 .live .num { font-size: 34px; }
-.offers { display: flex; flex-direction: column; gap: 10px; }
-.offer { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; width: 100%; text-align: left; display: block; cursor: pointer; }
-.offer.mine { background: color-mix(in srgb, var(--you) 16%, var(--card)); border: 2px solid var(--you); position: sticky; top: 8px; bottom: 8px; z-index: 5; box-shadow: 0 6px 20px rgba(0,0,0,0.22); }
-.offer.mine .badge { background: var(--you) !important; color: var(--on-you); font-size: 11px; }
+.offers { display: flex; flex-direction: column; gap: 12px; }
+.offer { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 12px 16px; width: 100%; text-align: left; display: block; cursor: pointer; }
+.offer-top { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; align-items: center; column-gap: 12px; }
+.offer .badge { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; color: #fff; font: 600 14px var(--display); overflow: hidden; }
+.offer .badge.logo { background: transparent; }
+.offer .badge.logo img { width: 100%; height: 100%; object-fit: contain; display: block; border-radius: 12px; }
+.offer .who { min-width: 0; }
+.offer .who .name, .offer .who .sub { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.offer .who .name { font-weight: 500; line-height: 1.35; }
+.offer .who .sub { line-height: 1.4; }
+.offer[aria-expanded="true"] .who .name, .offer[aria-expanded="true"] .who .sub { white-space: normal; }
+.offer .price { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; min-width: 72px; }
+.offer .price .num { font-size: 17px; line-height: 1.35; }
+.offer .price .pill { font-size: 11px; padding: 1px 7px; white-space: nowrap; }
+.offer .track { height: 6px; border-radius: 3px; background: var(--chip); margin-top: 12px; overflow: hidden; }
+.offer .track i { display: block; height: 100%; border-radius: 3px; }
+.offer .more { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+.offer .more p { margin: 8px 0 0; font-size: 13px; color: var(--muted); }
+.offer.mine { background: color-mix(in srgb, var(--you) 16%, var(--card)); border: 2px solid var(--you); padding: 11px 15px; position: sticky; top: 8px; bottom: 8px; z-index: 5; box-shadow: 0 6px 20px rgba(0,0,0,0.22); }
+.offer.mine .badge:not(.logo) { background: var(--you); color: var(--on-you); font-size: 11px; }
 .offer.mine .track { background: color-mix(in srgb, var(--you) 22%, var(--card)); }
 .offer.mine .track i { background: var(--you) !important; }
 .offer.mine .more { border-top-color: color-mix(in srgb, var(--you) 35%, var(--card)); }
-.offer .badge.logo { background: transparent; overflow: hidden; padding: 0; }
-.offer .badge.logo img { width: 100%; height: 100%; object-fit: contain; display: block; border-radius: 10px; }
+.offer.mine .pill { background: var(--you); color: var(--on-you); }
 #youNum { color: var(--you); }
 .vs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .vs .num { font-size: 30px; line-height: 1.15; display: block; }
 .vs > div + div { border-left: 1px solid var(--line); padding-left: 12px; }
-.offer-top { display: flex; align-items: center; gap: 10px; }
-.offer .badge { flex: none; width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; color: #fff; font: 600 14px var(--display); }
-.offer .who { flex: 1; min-width: 0; }
-.offer .who .name { font-weight: 500; overflow-wrap: anywhere; }
-.offer .who .sub { display: block; }
-.offer .price { text-align: right; flex: none; }
-.offer .price .num { font-size: 18px; display: block; }
-.offer .track { height: 6px; border-radius: 3px; background: var(--chip); margin-top: 10px; overflow: hidden; }
-.offer .track i { display: block; height: 100%; border-radius: 3px; }
-.offer .more { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
-.offer .more p { margin: 8px 0 0; font-size: 13px; color: var(--muted); }
-.tag { display: inline-block; font-size: 11px; font-weight: 600; letter-spacing: 0.03em; text-transform: uppercase; padding: 1px 6px; border-radius: 5px; background: var(--chip); color: var(--muted); margin-left: 6px; vertical-align: 1px; }
+.insight .title h2 { min-width: 0; }
 
 .pulse { width: 8px; height: 8px; border-radius: 50%; background: var(--good); display: inline-block; margin-right: 6px; }
 label { display: block; font-size: 13px; color: var(--muted); margin: 12px 0 4px; }
@@ -173,7 +179,7 @@ nav.tabs a[aria-current="page"] { color: var(--fg); }
       <span class="pill" id="weekPill">–</span>
     </a>
     <a class="card tap" href="#usage" id="monthCard" style="display:block">
-      <div class="sub" id="monthLabel">This month</div>
+      <div class="sub" id="monthLabel" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">This month</div>
       <span class="num" id="monthTotal">–</span>
       <span class="sub" id="monthProj"></span>
     </a>
@@ -193,7 +199,7 @@ nav.tabs a[aria-current="page"] { color: var(--fg); }
 
 <!-- USAGE -->
 <section class="screen" id="usage" data-screen hidden>
-  <div class="top"><h1>Usage</h1></div>
+  <div class="top"><div><span class="sub">Gas and electricity over time</span><h1>Usage</h1></div></div>
   <div class="banner" data-banner hidden></div>
   <div class="controls">
     <div class="seg" role="group" aria-label="Period" id="periodSeg">
@@ -223,7 +229,7 @@ nav.tabs a[aria-current="page"] { color: var(--fg); }
 
 <!-- INSIGHTS -->
 <section class="screen" id="insights" data-screen hidden>
-  <div class="top"><h1>Insights</h1></div>
+  <div class="top"><div><span class="sub">What your readings show</span><h1>Insights</h1></div></div>
   <div class="banner" data-banner hidden></div>
   <a class="card tap" href="#compare">
     <div style="min-width:0"><div class="sub">Tariffs</div><div id="compareLink" style="margin-top:2px">Compare your tariff with other suppliers</div></div>
@@ -239,7 +245,7 @@ nav.tabs a[aria-current="page"] { color: var(--fg); }
 
 <!-- COMPARE -->
 <section class="screen" id="compare" data-screen hidden>
-  <div class="top"><h1>Compare</h1></div>
+  <div class="top"><div><span class="sub">Your use, priced on other tariffs</span><h1>Compare</h1></div></div>
   <div class="banner" data-banner hidden></div>
   <div class="card best" id="bestCard">
     <div class="vs">
@@ -266,7 +272,7 @@ nav.tabs a[aria-current="page"] { color: var(--fg); }
 
 <!-- SETTINGS -->
 <section class="screen" id="settings" data-screen hidden>
-  <div class="top"><h1>Settings</h1></div>
+  <div class="top"><div><span class="sub">Your account and meters</span><h1>Settings</h1></div></div>
   <div class="card">
     <h2>Octopus account</h2>
     <p class="sub" style="margin:4px 0 0">Your key stays on this phone and is only sent to api.octopus.energy.</p>
@@ -689,7 +695,7 @@ function compareWindow() {
   const region = model.demo ? "C" : ((raw.elec && raw.elec.tariff) || (raw.gas && raw.gas.tariff) || "").slice(-1);
   if (!/^[A-P]$/.test(region)) return null;
   return { raw, fromT, toT, region, gasFactor: model.gasUnit === "m3" ? GAS_M3_TO_KWH : 1,
-    key: ["v3", model.demo ? "demo" : (raw.elec || {}).tariff, (raw.gas || {}).tariff, model.gasUnit, fromT, toT].join("|") };
+    key: ["v4", model.demo ? "demo" : (raw.elec || {}).tariff, (raw.gas || {}).tariff, model.gasUnit, fromT, toT].join("|") };
 }
 const pickPm = (reg) => reg && (reg.direct_debit_monthly || reg.varying || Object.values(reg)[0]);
 const stripHtml = (h) => { const d = new DOMParser().parseFromString(h || "", "text/html"); return (d.body.textContent || "").replace(/\s+/g, " ").trim(); };
@@ -745,8 +751,12 @@ async function loadComparison(w) {
       } catch (e) {}
     }
   }));
+  let mineInfo = null;
+  if (!model.demo && (E || G) && (E || G).tariff) {
+    try { const d = await pub("/v1/products/" + productOf((E || G).tariff) + "/"); mineInfo = { name: d.display_name, brand: d.brand, term: d.term, type: d.is_variable ? "variable" : "fixed" }; } catch (e) {}
+  }
   const strip = (m, src) => m && { p: m.p, kwh: m.kwh, days: m.days, unit: src.unit.length ? rateAt(src.unit, Date.now()) : null, sc: src.standing.length ? rateAt(src.standing, Date.now()) : null };
-  return { key: w.key, at: Date.now(), failed, mineE: strip(mineE, E), mineG: strip(mineG, G), rows };
+  return { key: w.key, at: Date.now(), failed, mineInfo, mineE: strip(mineE, E), mineG: strip(mineG, G), rows };
 }
 function ensureComparison() {
   const w = compareWindow();
@@ -814,22 +824,26 @@ function renderCompare() {
     const b = document.createElement("button"); b.type = "button"; b.className = "offer" + (o.mine ? " mine" : ""); b.setAttribute("aria-expanded", String(openOffer === o.id));
     const sup = SUPPLIERS[o.brand] || { name: o.brand, color: "#5d6570" };
     const top = document.createElement("div"); top.className = "offer-top";
-    const badge = document.createElement("span"); badge.className = "badge"; badge.style.background = sup.color; badge.textContent = o.mine ? "You" : sup.name.replace(/[^A-Z]/g, "").slice(0, 2) || sup.name[0];
-    if (!o.mine && sup.domain) {
-      const initials = badge.textContent, img = document.createElement("img");
-      img.alt = ""; img.loading = "lazy"; img.referrerPolicy = "no-referrer";
+    const badge = document.createElement("span"); badge.className = "badge"; badge.style.background = sup.color;
+    const initials = o.brand === "YOU" ? "You" : sup.name.replace(/[^A-Z]/g, "").slice(0, 2) || sup.name[0];
+    badge.textContent = initials;
+    if (sup.domain) {
+      const img = document.createElement("img");
+      img.alt = ""; img.referrerPolicy = "no-referrer";
       img.src = "https://www.google.com/s2/favicons?sz=128&domain=" + sup.domain;
       img.onerror = () => { badge.classList.remove("logo"); badge.style.background = sup.color; badge.textContent = initials; };
       badge.textContent = ""; badge.classList.add("logo"); badge.style.background = ""; badge.append(img);
     }
     const who = document.createElement("span"); who.className = "who";
     const nm = document.createElement("span"); nm.className = "name"; nm.textContent = o.name;
-    if (o.type) { const tg = document.createElement("span"); tg.className = "tag"; tg.textContent = TYPE_LABEL[o.type]; nm.append(tg); }
-    const sb = document.createElement("span"); sb.className = "sub"; sb.textContent = o.sub;
+    const sb = document.createElement("span"); sb.className = "sub"; sb.textContent = o.meta.filter(Boolean).join(" · ");
     who.append(nm, sb);
     const price = document.createElement("span"); price.className = "price";
-    const num = document.createElement("span"); num.className = "num"; num.textContent = pounds(o.p); price.append(num);
-    if (!o.mine) { const d = o.p - mine, small = Math.abs(d) < gap; const pill = document.createElement("span"); pill.className = "pill " + (small ? "" : d < 0 ? "down" : "up"); pill.textContent = small ? "same" : money(Math.abs(d)) + (d < 0 ? " less" : " more"); price.append(pill); }
+    const num = document.createElement("span"); num.className = "num"; num.textContent = pounds(o.p);
+    const pill = document.createElement("span");
+    if (o.mine) { pill.className = "pill"; pill.textContent = "Yours"; }
+    else { const d = o.p - mine, small = Math.abs(d) < gap; pill.className = "pill " + (small ? "" : d < 0 ? "down" : "up"); pill.textContent = small ? "Same" : money(Math.abs(d)) + (d < 0 ? " less" : " more"); }
+    price.append(num, pill);
     top.append(badge, who, price);
     const track = document.createElement("div"); track.className = "track"; const fill = document.createElement("i"); fill.style.width = Math.max(2, (o.p / max) * 100) + "%"; fill.style.background = sup.color; track.append(fill);
     b.append(top, track);
@@ -844,16 +858,19 @@ function renderCompare() {
     b.addEventListener("click", () => { openOffer = openOffer === o.id ? null : o.id; renderCompare(); });
     return b;
   };
+  const months = (t) => (t ? t + " mo" : "");
   const items = ranked.map(({ r, c }) => {
     const exit = Math.max(fuel !== "gas" && r.e ? r.e.exit : 0, 0) + Math.max(fuel !== "elec" && r.g ? r.g.exit : 0, 0);
-    return { id: r.id, brand: r.brand, name: r.name, type: r.type, p: c.p,
-      sub: (SUPPLIERS[r.brand] || { name: r.brand }).name + (c.ownGas ? " · electricity only, gas stays as it is" : "") + (r.term ? " · " + r.term + " months" : ""),
-      details: [["Electricity", fuel !== "gas" ? rate(r.e, "") : ""], ["Gas", fuel !== "elec" ? (r.g ? rate(r.g, "") : c.ownGas ? "Not offered. Uses your current gas cost." : "") : ""],
+    return { id: r.id, brand: r.brand, name: r.name, p: c.p,
+      meta: [supName(r.brand), TYPE_LABEL[r.type], r.type === "fixed" ? months(r.term) : "", c.ownGas ? "No gas" : ""],
+      details: [["Electricity", fuel !== "gas" ? rate(r.e, "") : ""], ["Gas", fuel !== "elec" ? (r.g ? rate(r.g, "") : c.ownGas ? "Not offered. Your current gas cost is used." : "") : ""],
         ["Split", fuel === "both" && r.e ? "Electricity " + pounds(r.e.p) + " · Gas " + pounds(r.g ? r.g.p : compare.mineG ? compare.mineG.p : 0) : ""],
         ["Exit fee", exit ? pounds(exit) + " if you leave early" : r.type === "fixed" ? "None listed" : ""]],
       notes: [r.note, r.replay ? "Priced on the real half-hourly prices from your last " + dayWord + ". If you'd move washing or charging to the cheap hours, it would cost less than shown." : "", r.desc] };
   });
-  items.push({ id: "mine", mine: true, brand: "YOU", name: "Your tariff", type: "", p: mine, sub: "What you pay now",
+  const mi = compare.mineInfo;
+  items.push({ id: "mine", mine: true, brand: mi ? mi.brand : "YOU", name: mi ? mi.name : "Your tariff", p: mine,
+    meta: [mi ? "Your tariff" : "What you pay now", mi ? TYPE_LABEL[mi.type] : "", mi && mi.type === "fixed" ? months(mi.term) : ""],
     details: [["Electricity", fuel !== "gas" ? rate(compare.mineE, "") : ""], ["Gas", fuel !== "elec" ? rate(compare.mineG, "") : ""],
       ["Split", fuel === "both" && compare.mineE && compare.mineG ? "Electricity " + pounds(compare.mineE.p) + " · Gas " + pounds(compare.mineG.p) : ""]], notes: [] });
   items.sort((a, b) => a.p - b.p);
@@ -908,7 +925,7 @@ function renderHome() {
     const mt = total(mk, "both");
     $("monthLabel").textContent = keyDate(last).toLocaleDateString("en-GB", { month: "long" }) + " so far";
     $("monthTotal").textContent = pounds(mt.p);
-    $("monthProj").textContent = mt.days >= 3 ? "On track for " + wholePounds((mt.p / mt.days) * daysInMonth(last)) : mt.days + (mt.days === 1 ? " day" : " days") + " of readings so far";
+    $("monthProj").textContent = mt.days >= 3 ? "On track for " + wholePounds((mt.p / mt.days) * daysInMonth(last)) : mt.days + (mt.days === 1 ? " day" : " days") + " so far";
     $("monthCard").onclick = () => { Object.assign(view, { period: "month", anchor: last }); saveView(); };
     const ins = buildInsights();
     const pick = ins.find((x) => x.tone === "up") || ins.find((x) => x.icon === "plug") || ins[0];
