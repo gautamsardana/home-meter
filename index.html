@@ -98,6 +98,13 @@ svg text { fill: var(--muted); font: 11px var(--body); }
 .legend { display: flex; gap: 14px; font-size: 13px; color: var(--muted); }
 .legend span { display: inline-flex; align-items: center; gap: 6px; }
 .live .num { font-size: 34px; }
+.cmp { display: flex; flex-direction: column; }
+.cmp-row { padding: 10px 0; border-top: 1px solid var(--line); }
+.cmp-row:first-child { border-top: 0; padding-top: 0; }
+.cmp-top { display: flex; align-items: baseline; gap: 8px; }
+.cmp-top .name { flex: 1; font-weight: 500; min-width: 0; }
+.cmp-top .cost { font-variant-numeric: tabular-nums; }
+.cmp-row .sub { margin-top: 2px; }
 .pulse { width: 8px; height: 8px; border-radius: 50%; background: var(--good); display: inline-block; margin-right: 6px; }
 label { display: block; font-size: 13px; color: var(--muted); margin: 12px 0 4px; }
 input[type=text], input[type=password], select { width: 100%; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 11px 12px; }
@@ -198,6 +205,11 @@ nav.tabs a[aria-current="page"] { color: var(--fg); }
 <section class="screen" id="insights" data-screen hidden>
   <div class="top"><h1>Insights</h1></div>
   <div class="banner" data-banner hidden></div>
+  <div class="card" id="compareCard">
+    <div class="card-head"><h2>Would another tariff be cheaper?</h2><span class="sub" id="compareSpan"></span></div>
+    <div class="cmp" id="compareBody"><div class="sub">Working it out…</div></div>
+    <p class="sub" id="compareFoot" style="margin:10px 0 0"></p>
+  </div>
   <div id="insightList" style="display:flex;flex-direction:column;gap:12px"></div>
   <div class="card">
     <div class="card-head"><h2>Your typical day</h2><span class="sub">last 14 days</span></div>
@@ -307,6 +319,18 @@ function currentAgreement(list) {
   return s.find((a) => new Date(a.valid_from) <= now && (!a.valid_to || new Date(a.valid_to) > now)) || s[0];
 }
 const productOf = (code) => code.split("-").slice(2, -1).join("-");
+const normRates = (l) => l.filter((r) => !r.payment_method || r.payment_method === "DIRECT_DEBIT")
+  .map((r) => [new Date(r.valid_from).getTime(), r.valid_to ? new Date(r.valid_to).getTime() : null, r.value_inc_vat]).sort((a, b) => a[0] - b[0]);
+async function pub(path) {
+  const res = await fetch(API + path);
+  if (!res.ok) throw new Error("Octopus returned an error (" + res.status + ").");
+  return res.json();
+}
+async function pubAll(path) {
+  let out = [], next = path;
+  for (let i = 0; next && i < 30; i++) { const d = await pub(next); out = out.concat(d.results || []); next = d.next ? d.next.replace(API, "") : null; }
+  return out;
+}
 
 async function fetchAll() {
   const acc = await api("/v1/accounts/" + encodeURIComponent(settings.account.trim()) + "/");
@@ -335,8 +359,7 @@ async function fetchAll() {
       const q = "?page_size=1500&period_from=" + from.toISOString();
       [unit, standing] = await Promise.all([apiAll(tb + (twoRate ? "/day-unit-rates/" : "/standard-unit-rates/") + q), apiAll(tb + "/standing-charges/" + q)]);
     }
-    const norm = (l) => l.map((r) => [new Date(r.valid_from).getTime(), r.valid_to ? new Date(r.valid_to).getTime() : null, r.value_inc_vat]).sort((a, b) => a[0] - b[0]);
-    return { id, serial, tariff, twoRate, rows: rows.map((r) => [new Date(r.interval_start).getTime(), r.consumption]), unit: norm(unit), standing: norm(standing) };
+    return { id, serial, tariff, twoRate, rows: rows.map((r) => [new Date(r.interval_start).getTime(), r.consumption]), unit: normRates(unit), standing: normRates(standing) };
   };
   const [elec, gas] = await Promise.all([fuel("elec", e), fuel("gas", g)]);
   raw.elec = elec; raw.gas = gas;
@@ -568,6 +591,111 @@ function buildInsights() {
   return out;
 }
 
+/* ---------- tariff comparison ---------- */
+const COMPARE_DAYS = 90;
+const TARIFFS = [
+  { match: /^Agile Octopus$/, note: "The price changes every half hour. It's usually cheap overnight and dear from 4 to 7pm." },
+  { match: /^Octopus Go$/, note: "Made for electric cars, and Octopus asks for one. Cheap from 00:30 to 05:30." },
+  { match: /^Cosy Octopus$/, note: "Made for heat pumps, and Octopus asks for one. Three cheap windows a day." },
+  { match: /^Flexible Octopus$/, note: "The standard variable tariff, with no fixed term." },
+];
+let compare = null, compareState = "idle";
+function costOf(rows, unit, standing, fromT, toT) {
+  let p = 0, j = 0; const days = new Set();
+  for (const [t, v] of rows) {
+    if (t < fromT || t >= toT) continue;
+    while (j < unit.length - 1 && unit[j][1] != null && unit[j][1] <= t) j++;
+    p += v * (unit.length ? unit[j][2] : 0);
+    days.add(dayKey(t));
+  }
+  for (const k of days) p += rateAt(standing, keyDate(k).getTime());
+  return { p, days: days.size };
+}
+function compareWindow() {
+  const src = model && model.raw && model.raw.elec;
+  if (!src || !src.rows.length) return null;
+  const toT = src.rows[src.rows.length - 1][0] + HH;
+  const fromT = Math.max(src.rows[0][0], toT - COMPARE_DAYS * DAY);
+  const region = model.demo ? "C" : (src.tariff || "").slice(-1);
+  return /^[A-P]$/.test(region) ? { src, fromT, toT, region, key: [model.demo ? "demo" : src.tariff, fromT, toT].join("|") } : null;
+}
+async function loadComparison(w) {
+  const mine = costOf(w.src.rows, w.src.unit, w.src.standing, w.fromT, w.toT);
+  const list = await pubAll("/v1/products/?brand=OCTOPUS_ENERGY&is_business=false&is_prepay=false&page_size=100");
+  const rows = [];
+  for (const T of TARIFFS) {
+    const prod = list.find((x) => x.direction === "IMPORT" && !x.is_restricted && T.match.test(x.display_name));
+    if (!prod) continue;
+    const d = await pub("/v1/products/" + prod.code + "/");
+    const reg = (d.single_register_electricity_tariffs || {})["_" + w.region];
+    const pm = reg && (reg.direct_debit_monthly || Object.values(reg)[0]);
+    if (!pm || pm.code === w.src.tariff) continue;
+    const base = "/v1/products/" + prod.code + "/electricity-tariffs/" + pm.code;
+    const [u, sc] = await Promise.all([
+      pubAll(base + "/standard-unit-rates/?page_size=1500&period_from=" + new Date(w.fromT).toISOString() + "&period_to=" + new Date(w.toT).toISOString()),
+      pubAll(base + "/standing-charges/?page_size=100"),
+    ]);
+    let unit = normRates(u), standing = normRates(sc);
+    if (!unit.length && pm.standard_unit_rate_inc_vat != null) unit = [[0, null, pm.standard_unit_rate_inc_vat]];
+    if (!standing.length && pm.standing_charge_inc_vat != null) standing = [[0, null, pm.standing_charge_inc_vat]];
+    if (!unit.length) continue;
+    rows.push({ name: prod.display_name, note: T.note, p: costOf(w.src.rows, unit, standing, w.fromT, w.toT).p });
+  }
+  rows.sort((a, b) => a.p - b.p);
+  return { key: w.key, at: Date.now(), days: mine.days, mine: mine.p, rows };
+}
+function ensureComparison() {
+  const w = compareWindow();
+  if (!w) { compare = null; compareState = "none"; renderCompare(); return; }
+  if (compare && compare.key === w.key) { compareState = "ready"; renderCompare(); return; }
+  const saved = store.get("hm.compare");
+  if (saved && saved.key === w.key && Date.now() - saved.at < DAY) { compare = saved; compareState = "ready"; renderCompare(); return; }
+  if (compareState === "loading") return;
+  compareState = "loading"; renderCompare();
+  loadComparison(w).then((c) => {
+    const now = compareWindow();
+    if (!now || now.key !== c.key) { compareState = "idle"; ensureComparison(); return; }
+    compare = c; compareState = "ready"; if (!model.demo) store.set("hm.compare", c);
+    renderCompare(); renderTeaser();
+  }).catch(() => { compareState = "error"; renderCompare(); });
+}
+function renderCompare() {
+  const body = $("compareBody"), foot = $("compareFoot"), span = $("compareSpan");
+  body.textContent = ""; foot.textContent = ""; span.textContent = "";
+  const msg = (t) => { const d = document.createElement("div"); d.className = "sub"; d.textContent = t; body.append(d); };
+  if (compareState === "none") return msg("This appears once Octopus has readings from your electricity meter.");
+  if (compareState === "loading" || compareState === "idle") return msg("Working it out…");
+  if (compareState === "error") return msg("Couldn't load tariff prices from Octopus. Tap refresh on Home to try again.");
+  if (!compare.rows.length) return msg("No other tariffs found for your region.");
+  span.textContent = "last " + compare.days + (compare.days === 1 ? " day" : " days");
+  const row = (name, p, note, diff) => {
+    const r = document.createElement("div"); r.className = "cmp-row";
+    const top = document.createElement("div"); top.className = "cmp-top";
+    const n = document.createElement("span"); n.className = "name"; n.textContent = name;
+    const c = document.createElement("span"); c.className = "cost"; c.textContent = pounds(p);
+    top.append(n, c);
+    if (diff != null) {
+      const pill = document.createElement("span");
+      const small = Math.abs(diff) < 50;
+      pill.className = "pill " + (small ? "" : diff < 0 ? "down" : "up");
+      pill.textContent = small ? "about the same" : money(Math.abs(diff)) + (diff < 0 ? " less" : " more");
+      top.append(pill);
+    }
+    r.append(top);
+    if (note) { const s = document.createElement("div"); s.className = "sub"; s.textContent = note; r.append(s); }
+    body.append(r);
+  };
+  row("Your tariff", compare.mine, model.demo ? "Example tariff." : "What you paid for electricity, with standing charge.", null);
+  for (const t of compare.rows) row(t.name, t.p, t.note, t.p - compare.mine);
+  foot.textContent = (compare.days < 14 ? "Only " + compare.days + (compare.days === 1 ? " day" : " days") + " of readings so far, so treat this as rough. " : "")
+    + "Electricity only. Each tariff's real prices are applied to your real half hours, without changing when you use power. If you'd move washing or charging to the cheap hours, a time-of-use tariff would do better than shown.";
+}
+function renderTeaser() {
+  if (!compare || compareState !== "ready" || !compare.rows.length || compare.days < 14) return;
+  const best = compare.rows[0];
+  if (compare.mine - best.p >= 200) $("teaserText").textContent = best.name + " would have cost " + money(compare.mine - best.p) + " less over " + compare.days + " days";
+}
+
 /* ---------- screens ---------- */
 function renderHome() {
   $("homeDate").textContent = new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
@@ -722,7 +850,7 @@ function renderSettings() {
 
 function renderAll() {
   if (!model) return;
-  renderHome(); renderUsage(); renderInsights(); renderSettings();
+  renderHome(); renderUsage(); renderInsights(); renderSettings(); ensureComparison(); renderTeaser();
   setBanner(bannerText, bannerErr);
 }
 
@@ -832,7 +960,7 @@ $("settingsForm").addEventListener("submit", (ev) => {
 ["apiKey", "account"].forEach((id) => $(id).addEventListener("input", () => ($("formErr").hidden = true)));
 $("clearBtn").addEventListener("click", () => {
   settings = { key: "", account: "", gasUnit: "auto" };
-  store.del("hm.settings"); store.del("hm.cache"); store.del("hm.homeMini");
+  store.del("hm.settings"); store.del("hm.cache"); store.del("hm.homeMini"); store.del("hm.compare");
   clearInterval(liveTimer); $("liveCard").hidden = true;
   model = null; refresh();
 });
