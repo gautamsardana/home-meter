@@ -38,8 +38,9 @@
 html, body { margin: 0; }
 :root { padding: 0; }
 html, body { height: 100%; overflow: hidden; }
+html { background: var(--card); }
 body { background: var(--bg); color: var(--fg); font: 15px/1.5 var(--body); -webkit-text-size-adjust: 100%;
-  display: flex; flex-direction: column; position: fixed; inset: 0; padding-top: env(safe-area-inset-top, 0px); }
+  display: flex; flex-direction: column; position: fixed; top: 0; left: 0; right: 0; height: 100vh; padding-top: env(safe-area-inset-top, 0px); }
 #scroller { flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
 .screen { max-width: 560px; margin: 0 auto; padding-block: 14px 28px;
   padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
@@ -100,7 +101,16 @@ svg text { fill: var(--muted); font: 11px var(--body); }
 .live .num { font-size: 34px; }
 .offers { display: flex; flex-direction: column; gap: 10px; }
 .offer { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; width: 100%; text-align: left; display: block; cursor: pointer; }
-.offer.mine { border-color: var(--fg); }
+.offer.mine { background: var(--fg); color: var(--bg); border-color: var(--fg); position: sticky; top: 8px; bottom: 8px; z-index: 5; box-shadow: 0 6px 20px rgba(0,0,0,0.28); }
+.offer.mine .sub { color: inherit; opacity: 0.72; }
+.offer.mine .badge { background: var(--bg) !important; color: var(--fg); }
+.offer.mine .track { background: color-mix(in srgb, var(--bg) 22%, transparent); }
+.offer.mine .more { border-top-color: color-mix(in srgb, var(--bg) 25%, transparent); }
+.offer.mine .kv dt { color: inherit; opacity: 0.72; }
+.offer.mine .tag { background: var(--bg); color: var(--fg); }
+.vs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.vs .num { font-size: 30px; line-height: 1.15; display: block; }
+.vs > div + div { border-left: 1px solid var(--line); padding-left: 12px; }
 .offer-top { display: flex; align-items: center; gap: 10px; }
 .offer .badge { flex: none; width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; color: #fff; font: 600 14px var(--display); }
 .offer .who { flex: 1; min-width: 0; }
@@ -113,7 +123,7 @@ svg text { fill: var(--muted); font: 11px var(--body); }
 .offer .more { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
 .offer .more p { margin: 8px 0 0; font-size: 13px; color: var(--muted); }
 .tag { display: inline-block; font-size: 11px; font-weight: 600; letter-spacing: 0.03em; text-transform: uppercase; padding: 1px 6px; border-radius: 5px; background: var(--chip); color: var(--muted); margin-left: 6px; vertical-align: 1px; }
-.best .num { font-size: 34px; line-height: 1.1; }
+
 .pulse { width: 8px; height: 8px; border-radius: 50%; background: var(--good); display: inline-block; margin-right: 6px; }
 label { display: block; font-size: 13px; color: var(--muted); margin: 12px 0 4px; }
 input[type=text], input[type=password], select { width: 100%; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 11px 12px; }
@@ -231,9 +241,11 @@ nav.tabs a[aria-current="page"] { color: var(--fg); }
   <div class="top"><h1>Compare</h1></div>
   <div class="banner" data-banner hidden></div>
   <div class="card best" id="bestCard">
-    <div class="sub" id="bestLabel">Working it out…</div>
-    <span class="num" id="bestNum"></span>
-    <div id="bestText" style="margin-top:4px"></div>
+    <div class="vs">
+      <div><div class="sub">You pay</div><span class="num" id="youNum">–</span></div>
+      <div><div class="sub" id="bestLabel">Working it out…</div><span class="num" id="bestNum"></span></div>
+    </div>
+    <div id="bestText" style="margin-top:10px"></div>
     <div class="sub" id="bestBasis" style="margin-top:8px"></div>
   </div>
   <div class="controls">
@@ -771,7 +783,7 @@ const TYPE_LABEL = { fixed: "Fixed", variable: "Variable", smart: "Smart" };
 function renderCompare() {
   const list = $("offerList"), fuel = view.cmpFuel || "both", type = view.cmpType || "all";
   [["cmpFuelSeg", fuel], ["cmpTypeSeg", type]].forEach(([id, v]) => $(id).querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.v === v))));
-  list.textContent = ""; $("bestNum").textContent = ""; $("bestText").textContent = ""; $("bestBasis").textContent = ""; $("compareFoot").textContent = "";
+  list.textContent = ""; $("bestNum").textContent = ""; $("youNum").textContent = "–"; $("bestNum").style.color = ""; $("bestText").textContent = ""; $("bestBasis").textContent = ""; $("compareFoot").textContent = "";
   const say = (t) => { $("bestLabel").textContent = t; };
   if (compareState === "none") return say("This fills in once Octopus has readings from your meters.");
   if (compareState === "loading" || compareState === "idle") return say("Getting today's prices from Octopus, E.ON Next and EDF…");
@@ -781,15 +793,16 @@ function renderCompare() {
   const dayWord = days + (days === 1 ? " day" : " days");
   if (mine == null) { say("You have no " + (fuel === "gas" ? "gas" : "electricity") + " readings yet."); return; }
   const best = ranked[0], gap = Math.max(5, mine * 0.02);
-  if (!best) say("No tariffs of this type to compare.");
+  $("youNum").textContent = pounds(mine);
+  if (!best) say("No tariffs of this type");
   else if (mine - best.c.p >= gap) {
-    say("Cheapest for how you use energy");
-    $("bestNum").textContent = money(mine - best.c.p) + " less";
-    $("bestText").textContent = fullName(best.r) + " would have cost " + pounds(best.c.p) + ". You paid " + pounds(mine) + ".";
+    say("Cheapest");
+    $("bestNum").textContent = pounds(best.c.p); $("bestNum").style.color = "var(--good)";
+    $("bestText").textContent = fullName(best.r) + " would have cost " + money(mine - best.c.p) + " less than you paid.";
   } else {
-    say("You're on the cheapest one here");
-    $("bestNum").textContent = pounds(mine);
-    $("bestText").textContent = best.c.p - mine < gap ? "The closest is " + fullName(best.r) + " at " + pounds(best.c.p) + "." : "The next cheapest, " + fullName(best.r) + ", costs " + money(best.c.p - mine) + " more.";
+    say("Next cheapest");
+    $("bestNum").textContent = pounds(best.c.p);
+    $("bestText").textContent = "You're on the cheapest tariff here. " + (best.c.p - mine < gap ? fullName(best.r) + " costs about the same." : fullName(best.r) + " costs " + money(best.c.p - mine) + " more.");
   }
   $("bestBasis").textContent = "Based on your last " + dayWord + ": "
     + [compare.mineE && fuel !== "gas" ? kwh(compare.mineE.kwh) + " of electricity" : "", compare.mineG && fuel !== "elec" ? kwh(compare.mineG.kwh) + " of gas" : ""].filter(Boolean).join(" and ") + "."
@@ -811,7 +824,7 @@ function renderCompare() {
     const num = document.createElement("span"); num.className = "num"; num.textContent = pounds(o.p); price.append(num);
     if (!o.mine) { const d = o.p - mine, small = Math.abs(d) < gap; const pill = document.createElement("span"); pill.className = "pill " + (small ? "" : d < 0 ? "down" : "up"); pill.textContent = small ? "same" : money(Math.abs(d)) + (d < 0 ? " less" : " more"); price.append(pill); }
     top.append(badge, who, price);
-    const track = document.createElement("div"); track.className = "track"; const fill = document.createElement("i"); fill.style.width = Math.max(2, (o.p / max) * 100) + "%"; fill.style.background = o.mine ? "var(--fg)" : sup.color; track.append(fill);
+    const track = document.createElement("div"); track.className = "track"; const fill = document.createElement("i"); fill.style.width = Math.max(2, (o.p / max) * 100) + "%"; fill.style.background = o.mine ? "var(--bg)" : sup.color; track.append(fill);
     b.append(top, track);
     if (openOffer === o.id) {
       const more = document.createElement("div"); more.className = "more";
@@ -833,7 +846,7 @@ function renderCompare() {
         ["Exit fee", exit ? pounds(exit) + " if you leave early" : r.type === "fixed" ? "None listed" : ""]],
       notes: [r.note, r.replay ? "Priced on the real half-hourly prices from your last " + dayWord + ". If you'd move washing or charging to the cheap hours, it would cost less than shown." : "", r.desc] };
   });
-  items.push({ id: "mine", mine: true, brand: "YOU", name: "Your tariff", type: "", p: mine, sub: "What you paid",
+  items.push({ id: "mine", mine: true, brand: "YOU", name: "Your tariff", type: "", p: mine, sub: "What you pay now",
     details: [["Electricity", fuel !== "gas" ? rate(compare.mineE, "") : ""], ["Gas", fuel !== "elec" ? rate(compare.mineG, "") : ""],
       ["Split", fuel === "both" && compare.mineE && compare.mineG ? "Electricity " + pounds(compare.mineE.p) + " · Gas " + pounds(compare.mineG.p) : ""]], notes: [] });
   items.sort((a, b) => a.p - b.p);
@@ -1126,6 +1139,21 @@ $("clearBtn").addEventListener("click", () => {
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "visible" && settings.key && model && !model.demo && Date.now() - model.raw.at > 30 * 60 * 1000) refresh();
 });
+
+/* ---------- fit the app to the whole screen ---------- */
+// An iPhone home-screen app that draws under the status bar can report a page height that is too short,
+// which leaves a strip below the tab bar. In that mode the real height is the screen's own height.
+function fitShell() {
+  const standalone = window.navigator.standalone === true || (window.matchMedia && matchMedia("(display-mode: standalone)").matches);
+  const underStatusBar = parseFloat(getComputedStyle(document.body).paddingTop) > 0;
+  const portrait = !window.matchMedia || matchMedia("(orientation: portrait)").matches;
+  const full = standalone && underStatusBar && portrait ? Math.max(screen.height, window.innerHeight) : window.innerHeight;
+  document.body.style.height = full + "px";
+}
+fitShell();
+window.addEventListener("resize", fitShell);
+window.addEventListener("orientationchange", () => setTimeout(fitShell, 300));
+window.addEventListener("pageshow", fitShell);
 
 /* ---------- start ---------- */
 route();
