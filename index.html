@@ -391,6 +391,10 @@ function buildFuel(src, factor) {
   return { days, slots, src, rate: src.unit.length ? rateAt(src.unit, Date.now()) : null, standing: src.standing.length ? rateAt(src.standing, Date.now()) : null };
 }
 function buildModel(raw, demo) {
+  for (const f of [raw.elec, raw.gas]) if (f && f.rows) {
+    f.rows.sort((x, y) => x[0] - y[0]);
+    f.rows = f.rows.filter((r, i, all) => i === 0 || r[0] !== all[i - 1][0]);
+  }
   const gu = raw.gas ? gasUnitFor(raw.gas.rows) : "kwh";
   const m = { demo: !!demo, raw, gasUnit: gu, elec: buildFuel(raw.elec, 1), gas: buildFuel(raw.gas, gu === "m3" ? GAS_M3_TO_KWH : 1) };
   const keys = new Set();
@@ -554,7 +558,7 @@ function buildInsights() {
     for (const k of thisW) { const sl = model.elec.slots[k]; if (!sl) continue; sl.forEach((x, i) => { if (!top || x.kwh > top.kwh) top = { k, i, kwh: x.kwh }; }); }
     if (top && top.kwh > 0) {
       out.push({ icon: "bolt", cls: "e", title: "Busiest half hour", value: (top.kwh * 2).toFixed(1) + " kW",
-        text: fmtDay(top.k, { weekday: "long" }) + " at " + pad(Math.floor(top.i / 2)) + ":" + (top.i % 2 ? "30" : "00") + ". You used " + top.kwh.toFixed(2) + " kWh in 30 minutes, which usually means an oven, electric shower, kettle or tumble dryer." });
+        text: fmtDay(top.k, { weekday: "long" }) + " at " + pad(Math.floor(top.i / 2)) + ":" + (top.i % 2 ? "30" : "00") + ". You used " + top.kwh.toFixed(2) + " kWh in 30 minutes" + (top.kwh >= 1 ? ", which usually means an oven, electric shower, kettle or tumble dryer." : ".") });
     }
   }
   const last30 = range(shiftKey(last, -29), 30).filter((k) => k >= (model.first || k));
@@ -575,7 +579,8 @@ function buildInsights() {
     const s = new Array(48).fill(0);
     for (const k of range(shiftKey(last, -13), 14)) { const sl = model.gas.slots[k]; if (sl) sl.forEach((x, i) => (s[i] += x.kwh)); }
     const all = s.reduce((a, b) => a + b, 0);
-    if (all > 0) {
+    const gasDays = range(shiftKey(last, -13), 14).filter((k) => model.gas.days[k]).length;
+    if (all > 0 && gasDays >= 7) {
       const peak = s.slice(12, 18).reduce((a, b) => a + b, 0) + s.slice(32, 44).reduce((a, b) => a + b, 0);
       const t14 = total(range(shiftKey(last, -13), 14), "gas");
       out.push({ icon: "flame", cls: "g", title: "Heating times", value: Math.round((peak / all) * 100) + "%",
@@ -731,7 +736,7 @@ function renderHome() {
     const mt = total(mk, "both");
     $("monthLabel").textContent = keyDate(last).toLocaleDateString("en-GB", { month: "long" }) + " so far";
     $("monthTotal").textContent = pounds(mt.p);
-    $("monthProj").textContent = mt.days ? "On track for " + wholePounds((mt.p / mt.days) * daysInMonth(last)) : "";
+    $("monthProj").textContent = mt.days >= 3 ? "On track for " + wholePounds((mt.p / mt.days) * daysInMonth(last)) : mt.days + (mt.days === 1 ? " day" : " days") + " of readings so far";
     $("monthCard").onclick = () => { Object.assign(view, { period: "month", anchor: last }); saveView(); };
     const ins = buildInsights();
     const pick = ins.find((x) => x.tone === "up") || ins.find((x) => x.icon === "plug") || ins[0];
@@ -787,7 +792,7 @@ function renderUsage() {
     $("periodSub").textContent = view.unit === "gbp" ? kwh(t.kwh) : pounds(t.p);
   }
   if (view.period !== "day" && t.days && t.days < keys.length) $("periodSub").textContent += " · " + t.days + " of " + keys.length + " days";
-  if (view.period === "day") $("periodSub").textContent += " · includes standing charge";
+  if (view.period === "day" && view.unit === "gbp") $("periodSub").textContent += " · includes standing charge";
   const val = (f, x) => (f && x ? (view.unit === "gbp" ? x.p / 100 : x.kwh) : 0);
   const useE = view.fuel !== "gas", useG = view.fuel !== "elec";
   let bars;
