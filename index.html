@@ -179,7 +179,7 @@ nav.tabs a[aria-current="page"] { color: var(--fg); }
       <span class="pill" id="weekPill">–</span>
     </a>
     <a class="card tap" href="#usage" id="monthCard" style="display:block">
-      <div class="sub" id="monthLabel" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">This month</div>
+      <div class="sub" id="monthLabel" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Last 30 days</div>
       <span class="num" id="monthTotal">–</span>
       <span class="sub" id="monthProj"></span>
     </a>
@@ -203,7 +203,7 @@ nav.tabs a[aria-current="page"] { color: var(--fg); }
   <div class="banner" data-banner hidden></div>
   <div class="controls">
     <div class="seg" role="group" aria-label="Period" id="periodSeg">
-      <button data-v="day">Day</button><button data-v="week">Week</button><button data-v="month">Month</button>
+      <button data-v="day">Day</button><button data-v="week">7 days</button><button data-v="month">30 days</button>
     </div>
     <div class="seg" role="group" aria-label="Fuel" id="fuelSeg">
       <button data-v="both">Both</button><button data-v="elec">Electricity</button><button data-v="gas">Gas</button>
@@ -258,6 +258,9 @@ nav.tabs a[aria-current="page"] { color: var(--fg); }
   <div class="controls">
     <div class="seg" role="group" aria-label="Fuel" id="cmpFuelSeg">
       <button data-v="both">Both</button><button data-v="elec">Electricity</button><button data-v="gas">Gas</button>
+    </div>
+    <div class="seg" role="group" aria-label="Period" id="cmpDaysSeg">
+      <button data-v="7">Last 7 days</button><button data-v="30">Last 30 days</button><button data-v="90">Last 90 days</button>
     </div>
     <div class="seg" role="group" aria-label="Tariff type" id="cmpTypeSeg">
       <button data-v="all">All</button><button data-v="fixed">Fixed</button><button data-v="variable">Variable</button><button data-v="smart">Smart</button>
@@ -374,10 +377,14 @@ function currentAgreement(list) {
 const productOf = (code) => code.split("-").slice(2, -1).join("-");
 const normRates = (l) => l.filter((r) => !r.payment_method || r.payment_method === "DIRECT_DEBIT")
   .map((r) => [new Date(r.valid_from).getTime(), r.valid_to ? new Date(r.valid_to).getTime() : null, r.value_inc_vat]).sort((a, b) => a[0] - b[0]);
-async function pub(path) {
-  const res = await fetch(/^https:/.test(path) ? path : API + path);
-  if (!res.ok) throw new Error("Octopus returned an error (" + res.status + ").");
-  return res.json();
+const pubCache = new Map();
+function pub(path) {
+  const url = /^https:/.test(path) ? path : API + path;
+  if (pubCache.has(url)) return pubCache.get(url);
+  const pr = fetch(url).then((res) => { if (!res.ok) throw new Error("Octopus returned an error (" + res.status + ")."); return res.json(); });
+  pubCache.set(url, pr); pr.catch(() => pubCache.delete(url));
+  setTimeout(() => pubCache.delete(url), 15 * 60 * 1000);
+  return pr;
 }
 async function pubAll(path) {
   let out = [], next = path;
@@ -650,7 +657,7 @@ function buildInsights() {
 }
 
 /* ---------- tariff comparison ---------- */
-const COMPARE_DAYS = 90;
+const cmpDays = () => ([7, 30, 90].includes(+view.cmpDays) ? +view.cmpDays : 30);
 const HOSTS = { octopus: API, eon: "https://api.eonnext-kraken.energy", edf: "https://api.edfgb-kraken.energy" };
 const SUPPLIERS = {
   OCTOPUS_ENERGY: { name: "Octopus", color: "#a23fd0", domain: "octopus.energy" }, COOP_ENERGY: { name: "Co-op", color: "#0089b8", domain: "cooperativeenergy.coop" }, LONDON_POWER: { name: "London Power", color: "#c2255c", domain: "mylondonpower.com" },
@@ -692,7 +699,7 @@ function compareWindow() {
   const main = raw.elec && raw.elec.rows.length ? raw.elec : raw.gas && raw.gas.rows.length ? raw.gas : null;
   if (!main) return null;
   const toT = main.rows[main.rows.length - 1][0] + HH;
-  const fromT = Math.max(main.rows[0][0], toT - COMPARE_DAYS * DAY);
+  const fromT = Math.max(main.rows[0][0], toT - cmpDays() * DAY);
   const region = model.demo ? "C" : ((raw.elec && raw.elec.tariff) || (raw.gas && raw.gas.tariff) || "").slice(-1);
   if (!/^[A-P]$/.test(region)) return null;
   return { raw, fromT, toT, region, gasFactor: model.gasUnit === "m3" ? GAS_M3_TO_KWH : 1,
@@ -794,7 +801,7 @@ const fullName = (r) => (r.name.toLowerCase().includes(supName(r.brand).toLowerC
 const TYPE_LABEL = { fixed: "Fixed", variable: "Variable", smart: "Smart" };
 function renderCompare() {
   const list = $("offerList"), fuel = view.cmpFuel || "both", type = view.cmpType || "all";
-  [["cmpFuelSeg", fuel], ["cmpTypeSeg", type]].forEach(([id, v]) => $(id).querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.v === v))));
+  [["cmpFuelSeg", fuel], ["cmpTypeSeg", type], ["cmpDaysSeg", String(cmpDays())]].forEach(([id, v]) => $(id).querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.v === v))));
   list.textContent = ""; $("bestNum").textContent = ""; $("youNum").textContent = "–"; $("bestNum").style.color = ""; $("bestText").textContent = ""; $("bestBasis").textContent = ""; $("compareFoot").textContent = "";
   const say = (t) => { $("bestLabel").textContent = t; };
   if (compareState === "none") return say("This fills in once Octopus has readings from your meters.");
@@ -926,11 +933,11 @@ function renderHome() {
       $("weekPill").className = "pill " + (Math.abs(pct) < 3 ? "" : pct > 0 ? "up" : "down");
     } else { $("weekPill").textContent = "First week"; $("weekPill").className = "pill"; }
     $("weekCard").onclick = () => { Object.assign(view, { period: "week", anchor: last }); saveView(); };
-    const ms = monthStart(last), mk = range(ms, keyDate(last).getDate());
+    const mk = range(shiftKey(last, -29), 30);
     const mt = total(mk, "both");
-    $("monthLabel").textContent = keyDate(last).toLocaleDateString("en-GB", { month: "long" }) + " so far";
+    $("monthLabel").textContent = "Last 30 days";
     $("monthTotal").textContent = pounds(mt.p);
-    $("monthProj").textContent = mt.days >= 3 ? "On track for " + wholePounds((mt.p / mt.days) * daysInMonth(last)) : mt.days + (mt.days === 1 ? " day" : " days") + " so far";
+    $("monthProj").textContent = mt.days >= 30 ? pounds(mt.p / 30) + " a day" : mt.days + (mt.days === 1 ? " day" : " days") + " of data · " + pounds(mt.p / (mt.days || 1)) + " a day";
     $("monthCard").onclick = () => { Object.assign(view, { period: "month", anchor: last }); saveView(); };
     const ins = buildInsights();
     const pick = ins.find((x) => x.tone === "up") || ins.find((x) => x.icon === "plug") || ins[0];
@@ -947,8 +954,8 @@ function renderHome() {
 function periodKeys() {
   const a = view.anchor;
   if (view.period === "day") return [a];
-  if (view.period === "week") return range(weekStart(a), 7);
-  return range(monthStart(a), daysInMonth(a));
+  if (view.period === "week") return range(shiftKey(a, -6), 7);
+  return range(shiftKey(a, -29), 30);
 }
 function readoutSet(left, right, action) {
   const r = $("readout"); r.textContent = "";
@@ -975,8 +982,8 @@ function renderUsage() {
   $("nextBtn").disabled = lastK >= model.last;
   const a = view.anchor;
   $("periodLabel").textContent = view.period === "day" ? fmtDay(a, { weekday: "long", day: "numeric", month: "short" })
-    : view.period === "week" ? fmtDay(first, { day: "numeric", month: "short" }) + " – " + fmtDay(lastK, { day: "numeric", month: "short" })
-    : keyDate(a).toLocaleDateString("en-GB", { month: "long", year: "numeric" });
+    : lastK >= model.lastFull ? (view.period === "week" ? "Last 7 days" : "Last 30 days")
+    : fmtDay(first, { day: "numeric", month: "short" }) + " – " + fmtDay(lastK, { day: "numeric", month: "short" });
   const t = total(keys, view.fuel);
   $("periodTotal").textContent = view.unit === "gbp" ? pounds(t.p) : kwh(t.kwh);
   if (view.fuel === "both") {
@@ -999,7 +1006,7 @@ function renderUsage() {
       const ed = model.elec && model.elec.days[k], gd = model.gas && model.gas.days[k];
       const d = keyDate(k);
       return { k, e: useE ? val(ed, ed) : 0, g: useG ? val(gd, gd) : 0, missing: !ed && !gd,
-        tick: view.period === "week" ? d.toLocaleDateString("en-GB", { weekday: "short" }).slice(0, 3) : (d.getDate() === 1 || d.getDate() % 7 === 0 ? String(d.getDate()) : null) };
+        tick: view.period === "week" ? d.toLocaleDateString("en-GB", { weekday: "short" }).slice(0, 3) : ((keys.length - 1 - i) % 7 === 0 ? d.getDate() + " " + d.toLocaleDateString("en-GB", { month: "short" }) : null) };
     });
   }
   const fmt = (v) => (view.unit === "gbp" ? money(v * 100) : v.toFixed(2) + " kWh");
@@ -1065,7 +1072,7 @@ function route() {
   $("scroller").scrollTop = 0;
 }
 window.addEventListener("hashchange", route);
-function saveView() { store.set("hm.view", { period: view.period, fuel: view.fuel, unit: view.unit, cmpFuel: view.cmpFuel, cmpType: view.cmpType }); }
+function saveView() { store.set("hm.view", { period: view.period, fuel: view.fuel, unit: view.unit, cmpFuel: view.cmpFuel, cmpType: view.cmpType, cmpDays: view.cmpDays }); }
 
 /* ---------- live (Home Mini) ---------- */
 async function liveCheck() {
@@ -1135,11 +1142,11 @@ async function refresh() {
 $("refreshBtn").addEventListener("click", refresh);
 const bindSeg = (id, key) => $(id).querySelectorAll("button").forEach((b) => b.addEventListener("click", () => { view[key] = b.dataset.v; saveView(); renderUsage(); }));
 bindSeg("periodSeg", "period"); bindSeg("fuelSeg", "fuel"); bindSeg("unitSeg", "unit");
+$("cmpDaysSeg").querySelectorAll("button").forEach((b) => b.addEventListener("click", () => { view.cmpDays = +b.dataset.v; saveView(); ensureComparison(); }));
 [["cmpFuelSeg", "cmpFuel"], ["cmpTypeSeg", "cmpType"]].forEach(([id, key]) => $(id).querySelectorAll("button").forEach((b) => b.addEventListener("click", () => { view[key] = b.dataset.v; saveView(); renderCompare(); })));
 const step = (dir) => {
   const a = view.anchor;
-  view.anchor = view.period === "day" ? shiftKey(a, dir) : view.period === "week" ? shiftKey(a, 7 * dir)
-    : dir > 0 ? shiftKey(monthStart(a), daysInMonth(a)) : shiftKey(monthStart(a), -1);
+  view.anchor = shiftKey(a, dir * (view.period === "day" ? 1 : view.period === "week" ? 7 : 30));
   if (view.anchor > model.last) view.anchor = model.last;
   if (view.anchor < model.first) view.anchor = model.first;
   renderUsage();
